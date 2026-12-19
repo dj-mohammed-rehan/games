@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0c0e">
+<title>Word Rush</title>
+<style>
+  :root{--bg:#0b0c0e;--panel:#131519;--line:#24282f;--ink:#f2f1ec;--muted:#8b9099;
+    --amber:#e9a13b;--green:#4f9e73;--red:#c8492f}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+    overscroll-behavior:none;user-select:none}
+  body{display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top)) 18px
+    calc(16px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto}
+  .hud{display:flex;align-items:center;justify-content:space-between;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;
+    letter-spacing:.12em;color:var(--muted)}
+  .hud b{color:var(--ink);font-size:15px;letter-spacing:-.01em}
+  .lives{display:flex;gap:5px}
+  .lives i{width:7px;height:7px;border-radius:50%;background:var(--amber);display:block}
+  .lives i.gone{background:#24282f}
+  .timer{margin:10px 0 0;height:3px;background:#1b1f25;border-radius:2px;overflow:hidden}
+  .timer i{display:block;height:100%;width:100%;background:var(--amber);transition:width .1s linear}
+  .mid{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:8px 0}
+  .clue{font-size:clamp(19px,5.4vw,24px);line-height:1.3;letter-spacing:-.02em;font-weight:600;
+    margin:0;min-height:2.6em;display:flex;align-items:center;color:var(--ink)}
+  .tag{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;
+    letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+  .opts{display:flex;flex-direction:column;gap:9px}
+  .opt{font:inherit;font-size:20px;font-weight:700;text-align:center;color:var(--ink);
+    background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:17px 14px;
+    cursor:pointer;transition:border-color .12s,background .12s}
+  .opt:active{border-color:#3a4049}
+  .opt.good{background:rgba(79,158,115,.22);border-color:var(--green)}
+  .opt.bad{background:rgba(200,73,47,.20);border-color:var(--red)}
+  .opt:disabled{cursor:default}
+  .urdu{direction:rtl;font-size:25px;line-height:1.7}
+  .screen{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;
+    padding:32px 26px;background:rgba(11,12,14,.94);backdrop-filter:blur(6px);z-index:10}
+  .screen.hide{display:none}
+  .kicker{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;
+    letter-spacing:.18em;text-transform:uppercase;color:var(--amber);margin:0 0 12px}
+  h1{font-size:clamp(28px,9vw,40px);line-height:1;letter-spacing:-.03em;margin:0 0 14px;font-weight:800}
+  p{margin:0 0 10px;color:var(--muted);font-size:15px;line-height:1.5;max-width:34ch}
+  button.primary,.lang{font:inherit;font-weight:700;font-size:16px;color:#0b0c0e;background:var(--ink);
+    border:0;border-radius:12px;padding:15px 22px;width:100%;max-width:300px;cursor:pointer}
+  .lang{background:transparent;color:var(--ink);border:1px solid #2f353d;margin-top:8px}
+  .lang b{display:block;font-size:19px;margin-bottom:2px}
+  .lang span{font-weight:500;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .stats{display:flex;gap:26px;margin:18px 0 24px}
+  .stats div{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .stats b{display:block;font-size:30px;font-family:ui-sans-serif,system-ui,sans-serif;letter-spacing:-.02em}
+  .stats span{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+  a.back{position:fixed;left:12px;bottom:calc(10px + env(safe-area-inset-bottom));color:#5f646d;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;text-decoration:none;
+    letter-spacing:.1em;padding:8px}
+</style>
+</head>
+<body>
+<div class="hud">
+  <div>SCORE <b id="hScore">0</b></div>
+  <div class="lives" id="hLives"><i></i><i></i><i></i></div>
+</div>
+<div class="timer"><i id="tBar"></i></div>
+
+<div class="mid">
+  <p class="tag" id="tag">Hindi</p>
+  <p class="clue" id="clue">Ready?</p>
+  <div class="opts" id="opts"></div>
+</div>
+
+<div class="screen" id="start">
+  <p class="kicker">Game 04</p>
+  <h1>Word Rush</h1>
+  <p>Read the clue, pick the right word. Twelve seconds each. Three mistakes and the round ends.</p>
+  <button class="lang" data-lang="hi"><b>हिंदी</b><span>Hindi pack</span></button>
+  <button class="lang" data-lang="ur"><b>اردو</b><span>Urdu pack</span></button>
+</div>
+
+<div class="screen hide" id="over">
+  <p class="kicker">Round over</p>
+  <h1 id="overTitle">Out of lives.</h1>
+  <div class="stats">
+    <div><b id="oScore">0</b><span>Score</span></div>
+    <div><b id="oBest">0</b><span>Best</span></div>
+  </div>
+  <button class="primary" id="btnAgain">Play again</button>
+  <button class="lang" id="btnMenu"><b>All games</b><span>Back to the menu</span></button>
+</div>
+
+<a class="back" href="index.html">ALL GAMES</a>
+
+<script>
+(function(){
+  var WORDS = [
+    { c:'You read it.',                                  hi:'किताब',  ur:'کتاب' },
+    { c:'Clear, and you drink it every day.',            hi:'पानी',   ur:'پانی' },
+    { c:'Where you live.',                               hi:'घर',     ur:'گھر' },
+    { c:'Where classes happen.',                         hi:'स्कूल',  ur:'اسکول' },
+    { c:'Someone you like to hang out with.',            hi:'दोस्त',  ur:'دوست' },
+    { c:'Summer fruit, sweet and yellow.',               hi:'आम',     ur:'آم' },
+    { c:'Hot drink with milk and sugar.',                hi:'चाय',    ur:'چائے' },
+    { c:'Four wheels and a driver.',                     hi:'गाड़ी',  ur:'گاڑی' },
+    { c:'It smells sweet and grows in a garden.',        hi:'फूल',    ur:'پھول' },
+    { c:'It comes up in the morning.',                   hi:'सूरज',   ur:'سورج' },
+    { c:'It shows up at night.',                         hi:'चाँद',   ur:'چاند' },
+    { c:'Water moving across the land.',                 hi:'नदी',    ur:'دریا' },
+    { c:'Very tall land that people climb.',             hi:'पहाड़',  ur:'پہاڑ' },
+    { c:'It swims and has scales.',                      hi:'मछली',   ur:'مچھلی' },
+    { c:'A tall plant with a trunk.',                    hi:'पेड़',   ur:'درخت' },
+    { c:'White drink that comes from a cow.',            hi:'दूध',    ur:'دودھ' },
+    { c:'Round bread you eat with curry.',               hi:'रोटी',   ur:'روٹی' },
+    { c:'You see with it.',                              hi:'आँख',    ur:'آنکھ' },
+    { c:'You hold things with it.',                      hi:'हाथ',    ur:'ہاتھ' },
+    { c:'It beats in your chest.',                       hi:'दिल',    ur:'دل' },
+    { c:'Water falling from the sky.',                   hi:'बारिश',  ur:'بارش' },
+    { c:'It says meow.',                                 hi:'बिल्ली', ur:'بلی' },
+    { c:'It barks.',                                     hi:'कुत्ता', ur:'کتا' },
+    { c:'You ride it.',                                  hi:'घोड़ा',  ur:'گھوڑا' },
+    { c:'It has wings and sings.',                       hi:'पक्षी',  ur:'پرندہ' },
+    { c:'A small hard thing lying on the ground.',       hi:'पत्थर',  ur:'پتھر' },
+    { c:'It is above everything.',                       hi:'आसमान', ur:'آسمان' },
+    { c:'A small light in the night sky.',               hi:'तारा',   ur:'ستارہ' },
+    { c:'White, and it makes food salty.',               hi:'नमक',    ur:'نمک' },
+    { c:'Sweet, and it goes in tea.',                    hi:'चीनी',   ur:'چینی' },
+    { c:'A hen gives it.',                               hi:'अंडा',   ur:'انڈا' },
+    { c:'Red fruit, one a day keeps the doctor away.',   hi:'सेब',    ur:'سیب' },
+    { c:'Long yellow fruit you peel.',                   hi:'केला',   ur:'کیلا' },
+    { c:'Small round fruit that grows in a bunch.',      hi:'अंगूर',  ur:'انگور' },
+    { c:'It makes you cry when you cut it.',             hi:'प्याज',  ur:'پیاز' },
+    { c:'It grows under the ground and goes in curry.',  hi:'आलू',    ur:'آلو' },
+    { c:'Red and round, used in sauce.',                 hi:'टमाटर',  ur:'ٹماٹر' },
+    { c:'Small white grains eaten with dal.',            hi:'चावल',   ur:'چاول' },
+    { c:'You wear it on your foot.',                     hi:'जूता',   ur:'جوتا' },
+    { c:'Clothes are made from it.',                     hi:'कपड़ा',  ur:'کپڑا' }
+  ];
+
+  var lang = 'hi', score = 0, lives = 3, streak = 0, timeLeft = 0, locked = true;
+  var mode = 'idle', current = null, recent = [], rafId = 0, lastTs = 0;
+  var MAXTIME = 12;
+  var bests = { hi:0, ur:0 };
+  try {
+    bests.hi = parseInt(localStorage.getItem('word.best.hi') || '0', 10) || 0;
+    bests.ur = parseInt(localStorage.getItem('word.best.ur') || '0', 10) || 0;
+  } catch(e){}
+  try { localStorage.setItem('word.best', String(Math.max(bests.hi, bests.ur))); } catch(e){}
+
+  var elClue = document.getElementById('clue'), elOpts = document.getElementById('opts');
+  var elScore = document.getElementById('hScore'), elLives = document.getElementById('hLives');
+  var elTag = document.getElementById('tag'), elBar = document.getElementById('tBar');
+
+  function pickWord(){
+    var pool = [];
+    for (var i = 0; i < WORDS.length; i++) if (recent.indexOf(i) === -1) pool.push(i);
+    if (!pool.length){ recent = []; pool = WORDS.map(function(_, i){ return i; }); }
+    var idx = pool[Math.floor(Math.random() * pool.length)];
+    recent.push(idx);
+    if (recent.length > 8) recent.shift();
+    return idx;
+  }
+
+  function nextQuestion(){
+    locked = false;
+    timeLeft = MAXTIME;
+    var idx = pickWord();
+    current = idx;
+    elTag.textContent = lang === 'hi' ? 'Hindi' : 'Urdu';
+    elClue.textContent = WORDS[idx].c;
+    elClue.style.direction = 'ltr';
+
+    var opts = [idx];
+    while (opts.length < 4){
+      var r = Math.floor(Math.random() * WORDS.length);
+      if (opts.indexOf(r) === -1) opts.push(r);
+    }
+    for (var i = opts.length - 1; i > 0; i--){
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = opts[i]; opts[i] = opts[j]; opts[j] = t;
+    }
+    elOpts.innerHTML = '';
+    opts.forEach(function(o){
+      var b = document.createElement('button');
+      b.className = 'opt' + (lang === 'ur' ? ' urdu' : '');
+      b.textContent = WORDS[o][lang];
+      b.setAttribute('data-i', String(o));
+      b.addEventListener('click', function(){ answer(o, b); });
+      elOpts.appendChild(b);
+    });
+    updateHud();
+  }
+
+  function updateHud(){
+    elScore.textContent = score;
+    var dots = elLives.children;
+    for (var i = 0; i < dots.length; i++) dots[i].className = i < lives ? '' : 'gone';
+  }
+
+  function answer(picked, btn){
+    if (locked) return;
+    locked = true;
+    var correct = picked === current;
+    var btns = elOpts.querySelectorAll('.opt');
+    for (var i = 0; i < btns.length; i++){
+      var bi = parseInt(btns[i].getAttribute('data-i'), 10);
+      if (bi === current) btns[i].classList.add('good');
+      btns[i].disabled = true;
+    }
+    if (correct){
+      var gain = 10 + Math.ceil(timeLeft) + streak * 2;
+      score += gain; streak++;
+    } else {
+      if (btn) btn.classList.add('bad');
+      lives--; streak = 0;
+    }
+    updateHud();
+    setTimeout(function(){
+      if (lives <= 0){ finish(); return; }
+      nextQuestion();
+    }, correct ? 480 : 900);
+  }
+
+  function finish(){
+    mode = 'over';
+    locked = true;
+    if (score > bests[lang]){
+      bests[lang] = score;
+      try {
+        localStorage.setItem('word.best.' + lang, String(score));
+        localStorage.setItem('word.best', String(Math.max(bests.hi, bests.ur)));
+      } catch(e){}
+    }
+    document.getElementById('oScore').textContent = score;
+    document.getElementById('oBest').textContent = bests[lang];
+    document.getElementById('overTitle').textContent = 'Out of lives.';
+    document.getElementById('over').classList.remove('hide');
+  }
+
+  function start(l){
+    lang = l; score = 0; lives = 3; streak = 0; mode = 'play';
+    document.getElementById('start').classList.add('hide');
+    document.getElementById('over').classList.add('hide');
+    nextQuestion();
+    lastTs = 0;
+    if (!rafId) rafId = requestAnimationFrame(loop);
+  }
+
+  function loop(ts){
+    rafId = 0;
+    if (mode !== 'play'){ if (mode === 'play') rafId = requestAnimationFrame(loop); return; }
+    var dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 0;
+    lastTs = ts;
+    if (!locked){
+      timeLeft -= dt;
+      if (timeLeft <= 0){
+        timeLeft = 0;
+        elBar.style.width = '0%';
+        answer(-1, null);
+      } else {
+        elBar.style.width = (timeLeft / MAXTIME * 100) + '%';
+        elBar.style.background = timeLeft < 3.5 ? '#c8492f' : '#e9a13b';
+      }
+    }
+    rafId = requestAnimationFrame(loop);
+  }
+
+  document.querySelectorAll('.lang[data-lang]').forEach(function(b){
+    b.addEventListener('click', function(){ start(b.getAttribute('data-lang')); });
+  });
+  document.getElementById('btnAgain').addEventListener('click', function(){
+    document.getElementById('over').classList.add('hide');
+    document.getElementById('start').classList.remove('hide');
+    mode = 'idle';
+  });
+  document.getElementById('btnMenu').addEventListener('click', function(){ location.href = 'index.html'; });
+  document.addEventListener('visibilitychange', function(){ lastTs = 0; });
+
+  if (/demo=1/.test(location.search)){
+    start(/lang=ur/.test(location.search) ? 'ur' : 'hi');
+    setInterval(function(){
+      if (mode !== 'play' || locked) return;
+      var btns = elOpts.querySelectorAll('.opt');
+      for (var i = 0; i < btns.length; i++){
+        if (parseInt(btns[i].getAttribute('data-i'), 10) === current){
+          if (Math.random() < 0.85) btns[i].click();
+          break;
+        }
+      }
+    }, 900);
+  }
+})();
+</script>
+</body>
+</html>
